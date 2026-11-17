@@ -1,1 +1,4 @@
 noapi/target
+
+# Maven build output
+target/
