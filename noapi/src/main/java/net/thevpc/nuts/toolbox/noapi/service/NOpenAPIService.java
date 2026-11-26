@@ -85,6 +85,27 @@ public class NOpenAPIService {
         MStoreAndModel rmodel=new MStoreAndModel();
         NoApiFormat format = NoApiFormats.detect(sourcePath, NoApiFormat.of(formatOverride));
         NElement sourceElement = readApi(sourcePath, format, strict);
+        if (net.thevpc.nuts.toolbox.noapi.scan.ApiScanSupport.hasScan(sourceElement)) {
+            net.thevpc.nuts.toolbox.noapi.scan.ApiScanSupport.Result scanned =
+                    net.thevpc.nuts.toolbox.noapi.scan.ApiScanSupport.apply(sourceElement, sourcePath.parent(), strict);
+            sourceElement = scanned.document;
+            if (scanned.operationCount > 0 && session.isPlainTrace()) {
+                session.out().println(NMsg.ofC("scanned %s operation(s) from sources", scanned.operationCount));
+            }
+            for (net.thevpc.nuts.toolbox.noapi.scan.ScanDiagnostics.Entry e : scanned.diagnostics.entries()) {
+                if (e.getLevel() == net.thevpc.nuts.toolbox.noapi.scan.ScanDiagnostics.Level.ERROR) {
+                    session.err().println(NMsg.ofC("%s", e.toString()));
+                } else if (e.getLevel() == net.thevpc.nuts.toolbox.noapi.scan.ScanDiagnostics.Level.WARNING
+                        && session.isPlainTrace()) {
+                    session.err().println(NMsg.ofC("%s", e.toString()));
+                }
+            }
+            if (strict) {
+                NoApiConversion.validateExamples(sourceElement, sourcePath.name());
+            } else {
+                NoApiConversion.validateExamplesWarnOnly(sourceElement, sourcePath.name());
+            }
+        }
         rmodel.format = format;
         rmodel.store = new SwaggerStore();
         rmodel.model = rmodel.store.loadStoreModel(sourceElement);

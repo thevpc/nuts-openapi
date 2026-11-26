@@ -62,6 +62,10 @@
         <dependency><groupId>net.thevpc.nuts</groupId><artifactId>nuts</artifactId><version>1.2.0</version></dependency>
         <dependency><groupId>net.thevpc.nmarkdown</groupId><artifactId>nmarkdown</artifactId><version>1.2.0.0</version></dependency>
         <dependency><groupId>net.thevpc.nuts</groupId><artifactId>nuts-runtime</artifactId><version>1.2.0.0</version></dependency>
+        <!-- Source scanning: Java 8 runtime, parses up to Java 25 sources. -->
+        <dependency><groupId>com.github.javaparser</groupId><artifactId>javaparser-core</artifactId><version>3.28.2</version></dependency>
+        <!-- Binary class metadata for service jars (annotations, no Javadoc). -->
+        <dependency><groupId>org.ow2.asm</groupId><artifactId>asm</artifactId><version>9.8</version></dependency>
 
 <!--        <dependency><groupId>org.jruby</groupId><artifactId>jruby-complete</artifactId><version>1.7.26</version></dependency>-->
 <!--        <dependency><groupId>org.asciidoctor</groupId><artifactId>asciidoctorj</artifactId><version>2.5.13</version></dependency>-->

@@ -13,6 +13,26 @@
 * Lists every schema type under **SCHEMA TYPES**, including object, enum, primitive, array and
   reference schemas
 * Conversion between JSON / YAML / TSON (`noapi convert`)
+* Source scanning: generate the OpenAPI document from Spring MVC sources (`noapi import`), with
+  optional Swagger 2 / OpenAPI 3 / protos annotations, Javadoc, filters/groups and per-module batch
+  generation (`noapi batch`); see [docs/source-scanning.md](docs/source-scanning.md)
+
+## Source scanning
+
+```bash
+# materialize an OpenAPI document from Spring sources
+noapi import src/main/java --output api.json --json
+
+# or let the pdf command scan declared sources
+noapi pdf docs/api.tson
+
+# one PDF per protos module
+noapi batch protos-modules --output docs/api --module 'edu-*' --limit 5
+```
+
+The scanner reads plain Spring MVC, Swagger 2, OpenAPI 3 and protos/Kodor metadata, Javadoc and
+conventions. It also accepts source jars and Kodor sidecars in `META-INF/noapi/`. See
+[docs/source-scanning.md](docs/source-scanning.md).
 
 ## Input formats
 
