@@ -254,5 +254,29 @@
                 </plugins>
             </build>
         </profile>
+        <profile>
+            <id>protos-it</id>
+            <properties>
+                <protos.root>/home/vpc/wprojects/cts/protos</protos.root>
+                <protos.pdf>false</protos.pdf>
+                <noapi.update.protos.manifests>false</noapi.update.protos.manifests>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <systemPropertyVariables>
+                                <protos.it>true</protos.it>
+                                <protos.root>${protos.root}</protos.root>
+                                <protos.pdf>${protos.pdf}</protos.pdf>
+                                <noapi.update.protos.manifests>${noapi.update.protos.manifests}</noapi.update.protos.manifests>
+                            </systemPropertyVariables>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
     </profiles>
 </project>

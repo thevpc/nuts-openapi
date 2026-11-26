@@ -50,6 +50,7 @@ public class ScanEngineTest {
 
     @Test
     public void scansProtosEduCourseWorkWhenAvailable() throws Exception {
+        Assume.assumeTrue(Boolean.getBoolean("protos.it"));
         String root = "/home/vpc/wprojects/cts/protos/protos-modules/protos-modules-edu/edu-course-work";
         Assume.assumeTrue(Files.isDirectory(java.nio.file.Paths.get(root)));
 
@@ -118,6 +119,7 @@ public class ScanEngineTest {
 
     @Test
     public void batchGeneratesOneProtosModuleWhenAvailable() throws Exception {
+        Assume.assumeTrue(Boolean.getBoolean("protos.it"));
         String root = "/home/vpc/wprojects/cts/protos/protos-modules/protos-modules-edu";
         Assume.assumeTrue(Files.isDirectory(java.nio.file.Paths.get(root)));
         Path out = Files.createTempDirectory("noapi-batch-");
@@ -160,6 +162,34 @@ public class ScanEngineTest {
         assertTrue(doc.contains("/jar/x"));
         assertTrue(doc.contains("From jar sidecar"));
         assertTrue(doc.contains("#/components/schemas/Thing"));
+    }
+
+    @Test
+    public void sidecarsInSchemaSourcesDoNotEmitOperations() throws Exception {
+        Path dir = Files.createTempDirectory("noapi-sidecar-scope-");
+        Path app = dir.resolve("app/src/main/java/demo");
+        Files.createDirectories(app);
+        Files.write(app.resolve("MainWS.java"), "package demo;\n"
+                .concat("import org.springframework.web.bind.annotation.*;\n")
+                .concat("@RestController @RequestMapping(\"/main\")\n")
+                .concat("public class MainWS {\n")
+                .concat("  @GetMapping(\"/x\") public String x() { return \"x\"; }\n")
+                .concat("}\n").getBytes(StandardCharsets.UTF_8));
+        Path jar = dir.resolve("types.jar");
+        try (java.util.jar.JarOutputStream out = new java.util.jar.JarOutputStream(Files.newOutputStream(jar))) {
+            addJarEntry(out, "META-INF/noapi/OtherWS.api.json",
+                    "{\"format\":\"noapi-kodor/1\",\"controller\":{\"class\":\"OtherWS\"},"
+                            + "\"operations\":[{\"javaMethod\":\"other\",\"httpMethod\":\"GET\","
+                            + "\"path\":\"/other/x\",\"summary\":\"Must not leak\"}]}\n");
+        }
+        ScanConfig cfg = new ScanConfig();
+        cfg.addSource(dir.resolve("app").toString());
+        cfg.addSchemaSource(jar.toString());
+        ScanEngine.ScanResult r = new ScanEngine(cfg, new ScanDiagnostics()).scan();
+        String doc = r.document().toString();
+        assertTrue(doc.contains("/main/x"));
+        assertFalse("sidecars from schema sources must not add operations: " + doc,
+                doc.contains("/other/x"));
     }
 
     @Test

@@ -87,7 +87,9 @@ public class ScanEngine {
             index.addRoot(p);
         }
         classFileIndex.addRoots(allRoots);
-        sidecar.load(allRoots);
+        // sidecars may describe controllers even when only a binary jar is available, so they are
+        // loaded from the main source roots only; schema sources contribute types, not operations.
+        sidecar.load(config.sources);
         if (index.types().isEmpty() && sidecar.operations().isEmpty()) {
             diagnostics.error(null, "no Java sources found in the configured roots");
             return result();
