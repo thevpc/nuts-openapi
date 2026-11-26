@@ -1,0 +1,437 @@
+:revnumber: 1.2.3
+:revdate: 20261126
+:revremark: RESTRICTED - INTERNAL
+:source-highlighter: coderay
+:icons: font
+:icon-set: pf
+:doctype: book
+:toc:
+:toclevels: 3
+:appendix-caption: Appx
+:sectnums:
+:chapter-label:
+:title-logo-image: /home/vpc/xprojects/nuts-world/nuts-productivity/noapi/examples/openapi-json/sample-01/logo.png
+
+
+= My Application API
+
+
+
+== INTRODUCTION
+
+
+
+This document is part of My Application Documentation. It describes WebServices API exposed by My Application to Consumer Systems.
+
+=== CONTACT
+
+Any question, comments or request related to this API document should be addressed to :
+
+
+|===
+h| 
+NAME h| EMAIL h| URL 
+
+a| My Company Support 
+a| contact@mycompany.com 
+a| https://www.mycompany.com 
+|===
+
+
+
+=== CHANGES
+
+This section details the document changes from one version to another
+
+
+|===
+h| 
+DATE h| VERSION h| DESCRIPTION 
+
+a| 2010-02-12 
+a| 1.1 
+a| Added /login 
+
+a| 2009-08-07 
+a| 1.0.0 
+a| Initial version 
+|===
+
+
+
+==== VERSION 1.1 : Added /login
+
+
+
+The following are the changes since 1.0
+
+* ADDED REQUEST: added /login
+
+
+==== VERSION 1.0.0 : Initial version
+
+
+
+firstAPIs
+
+
+
+
+
+=== SERVER LIST
+
+This API end-points are accessible via the following URL(s). Please append any API path to the desired server URL to build a valid request path.
+
+==== https://myapp.com
+
+This is the main My Application api server URL. An example is https://your-company.myapp.tn/api
+
+=== SECURITY AND AUTHENTICATION
+
+
+
+This section includes security configuration.
+
+==== JWTAuth (Http)
+
+
+
+Example: 
+> Authorization: Bearer <token>
+
+|===
+h| SCHEME h| BEARER 
+
+a| bearer 
+a| JWT 
+|===
+
+
+
+== API PATHS
+
+The exposed API defines 2 end-point(s).
+
+* `/version`
+
+* `/login`
+
+
+The following details each of them.
+
+=== GET /version
+
+Returns the deployed API version.
+
+`[GET] /version`
+
+
+
+==== RESPONSE
+
+This paragraph details main status codes and content as a response to the `/version` path.
+
+===== STATUS CODE - "200"
+
+Returns the deployed API version information.
+
+
+|===
+h| 
+RESPONSE MODEL h| RESPONSE TYPE 
+
+a| application/json 
+a| `VersionResponse` 
+|===
+
+
+
+The following is a response body example:
+
+
+[source,json]
+----
+{"version" : "1.2"}
+----
+
+
+
+=== POST /login
+
+Log into the system and obtain an access authorization token. This Method is used by Mobile Application to log the user in.
+
+`[POST] /login`
+
+
+
+==== REQUEST
+
+This end-point requires some input in its body to be provided by the caller.
+
+===== REQUEST BODY - application/json [REQUIRED]
+
+Login information. The request body is expected to be of type : `LoginModel` which is detailed in 'SCHEMA TYPES' section
+
+|===
+h| NAME h| TYPE h| DESCRIPTION 
+
+a| `request-body` 
+a| `LoginModel` 
+a| LoginModel details the information used for Login method input 
+|===
+
+The following is a request body example:
+
+
+[source,json]
+----
+{"username" : "customer", "password" : "1234"}
+----
+
+
+
+==== RESPONSE
+
+This paragraph details main status codes and content as a response to the `/login` path.
+
+===== STATUS CODE - "200"
+
+Returns a well formed token information.
+
+
+|===
+h| 
+RESPONSE MODEL h| RESPONSE TYPE 
+
+a| application/json 
+a| `LoginResponse` 
+|===
+
+
+
+The following is a response body example:
+
+
+[source,json]
+----
+{"accessToken" : "5odHRwLlJlc3BvbnNlR...ICA5Iik7DQogIGFsdGhW50aXR="}
+----
+
+
+
+===== STATUS CODE - "400"
+
+Returns object not found if the user or the token does not match.
+
+
+|===
+h| 
+RESPONSE MODEL h| RESPONSE TYPE 
+
+a| application/json 
+a| `ErrorType` 
+|===
+
+
+
+The following is a response body example:
+
+
+[source,json]
+----
+{
+  "success" : false ,
+  "error" : "USER_NOT_FOUND" ,
+  "details" : "invalid login or password" ,
+  "api-version" : "1.0"
+}
+----
+
+
+
+===== STATUS CODE - "403"
+
+Returns forbidden access if the access could not be granted.
+
+
+|===
+h| 
+RESPONSE MODEL h| RESPONSE TYPE 
+
+a| application/json 
+a| `ErrorType` 
+|===
+
+
+
+The following is a response body example:
+
+
+[source,json]
+----
+{
+  "success" : false ,
+  "error" : "ACCESS_NOT_ALLOWED" ,
+  "details" : "Access Not Allowed" ,
+  "api-version" : "1.0"
+}
+----
+
+
+
+== SCHEMA TYPES
+
+
+
+=== LoginModel
+
+LoginModel details the information used for Login method input.
+
+This type is used in :
+
+* `/login` (Request Body)
+
+
+
+|===
+h| 
+NAME h| TYPE h| DESCRIPTION h| EXAMPLE 
+
+a| username 
+a| `string [REQUIRED]` 
+a| User name 
+a| `"customer"` 
+
+a| password 
+a| `string [REQUIRED]` 
+a| User password 
+a| `"1234"` 
+|===
+
+
+
+EXAMPLE:
+
+
+[source,json]
+----
+{"username" : "customer", "password" : "1234"}
+----
+
+
+
+=== LoginResponse
+
+LoginResponse details information used as Login method result.
+
+This type is used in :
+
+* `/login` (Response ("200"))
+
+
+
+|===
+h| 
+NAME h| TYPE h| DESCRIPTION h| EXAMPLE 
+
+a| accessToken 
+a| `string(0...512) [REQUIRED]` 
+a| Authorization Token 
+a| `"ICAgIGFsdGh...5odHRwLlJlc3BvbnNlRW50aXR5Iik7DQo="` 
+|===
+
+
+
+EXAMPLE:
+
+
+[source,json]
+----
+{"accessToken" : "ICAgIGFsdGh...5odHRwLlJlc3BvbnNlRW50aXR5Iik7DQo="}
+----
+
+
+
+=== VersionResponse
+
+VersionResponse details all API version information.
+
+This type is used in :
+
+* `/version` (Response ("200"))
+
+
+
+|===
+h| 
+NAME h| TYPE h| DESCRIPTION h| EXAMPLE 
+
+a| version 
+a| `string [REQUIRED]` 
+a| version string 
+a| `"1.2.3"` 
+|===
+
+
+
+EXAMPLE:
+
+
+[source,json]
+----
+{"version" : "1.2.3"}
+----
+
+
+
+=== ErrorType
+
+Message format when any error occurs.
+
+This type is used in :
+
+* `/login` (Response ("400"))
+
+* `/login` (Response ("403"))
+
+
+
+|===
+h| 
+NAME h| TYPE h| DESCRIPTION h| EXAMPLE 
+
+a| success 
+a| `boolean ALLOWED {false} [REQUIRED]` 
+a| The value must be 'false' 
+a| `false` 
+
+a| error 
+a| `string [REQUIRED]` 
+a| An error code 
+a| `"DOCUMENT_NOT_FOUND"` 
+
+a| details 
+a| `string [OPTIONAL]` 
+a| A user friendly error message. Can be null or non present 
+a| `"document should not be missing"` 
+
+a| api-version 
+a| `string [OPTIONAL]` 
+a| Server side api-version 
+a| `"1.0"` 
+|===
+
+
+
+EXAMPLE:
+
+
+[source,json]
+----
+{
+  "success" : false ,
+  "error" : "DOCUMENT_NOT_FOUND" ,
+  "details" : "document should not be missing" ,
+  "api-version" : "1.0"
+}
+----
