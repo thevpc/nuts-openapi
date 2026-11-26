@@ -32,6 +32,9 @@ Useful flags:
 | `--include-hidden` | include `@Hidden` / `@ApiIgnore` elements |
 | `--dry-run` | scan without writing |
 | `--force`, `--strict` | overwrite / fail on errors |
+| `--merge` | keep manual edits and extra operations/schemas from an existing output |
+| `--lock`, `--lock-file <path>` | write the resolved auto-scan document as a lock |
+| `--check` | fail if the auto-scan result differs from the lock |
 
 Example:
 
@@ -46,6 +49,16 @@ noapi pdf /tmp/edu-course-work.api.json --keep
 Protos modules are special-cased lightly: when a `protos-module.json` descriptor is found, its
 name/version are used as defaults, and its `dependencies` are resolved to sibling modules as
 schema sources. `protos-factory/core/infra` is added when present.
+
+`noapi import --merge` is a conservative refresh:
+
+- the scanned document supplies new operations and schemas;
+- an existing operation/schema with the same key wins, preserving manual summaries, descriptions,
+  examples, tags, security and extra operations;
+- the scan `x-source` trace is added when the existing operation has none;
+- removed source operations are kept, so a release snapshot is never silently truncated.
+
+Without `--merge`, an existing output requires `--force` and is replaced.
 
 ## 2. Auto-import from a document
 
@@ -77,6 +90,28 @@ noapi pdf docs/edu-course-work.api.tson
 
 Hand-written operations, schemas and `info` win over scanned ones. Scanned operations/schemas fill
 the gaps.
+
+### Lock and drift check
+
+For reproducible releases, materialize the resolved scan:
+
+```bash
+noapi pdf docs/api.tson --lock --lock-file docs/api.lock.json
+```
+
+Then fail a build if the source scan drifted from that snapshot:
+
+```bash
+noapi pdf docs/api.tson --check --lock-file docs/api.lock.json
+```
+
+- `--lock` writes the resolved document after scanning and merging, then generates normally.
+- `--check` compares the resolved document with the lock and fails on any difference; it does not
+  write the lock.
+- Without `--lock-file`, the default is `<document-base>.lock.json` next to the source document.
+- A scan `lock` / `lock-file` config key can provide the default path.
+- Sorting/canonicalization is applied before comparison, so equivalent JSON/TSON layouts compare
+  equal.
 
 ## 3. Scan configuration
 
@@ -129,6 +164,14 @@ matched by operationId, `Class.method`, `Class#method`, `METHOD /path` or `/path
 | `group:` | assigned group name |
 
 Plain patterns match class, method, folder and path. `*` does not cross `/`; `**` does.
+
+### Groups in the PDF
+
+Operations carrying an OpenAPI tag are rendered under a `== <group>` PDF section. The tag
+`description` becomes the group introduction, and the API paths overview lists each group with its
+operation count. The first tag of an operation is its PDF group; untagged operations go to `Other`
+when other operations are tagged. Sources for the tag are `@NoApiGroup`, `@Tag` / `@Tags`,
+`@Api(tags=...)`, `@UIPath`, `@TypeScriptService`, or a scan-config `groups` rule.
 
 ## 4. Supported annotations
 
@@ -278,7 +321,29 @@ The batch command discovers `protos-module.json` descriptors, keeps only modules
 `ws-rest` layer, materializes `<id>.api.json`, and generates a PDF per module under
 `<output>/<id>/dist-version-<version>/`.
 
-## 8. Current limitations
+## 8. Protos regression fixtures
+
+The real protos integration tests are disabled by default:
+
+```bash
+# structural manifests for edu-course-work, fiscal-declarations, edu-timetabling
+mvn -Pprotos-it -pl noapi test
+
+# another checkout
+mvn -Pprotos-it -Dprotos.root=/path/to/protos -pl noapi test
+
+# refresh the committed manifest fixtures
+mvn -Pprotos-it -Dnoapi.update.protos.manifests=true -pl noapi test
+
+# also generate one PDF per selected module (slow)
+mvn -Pprotos-it -Dprotos.pdf=true -pl noapi test
+```
+
+The manifests live in `noapi/src/test/resources/protos/` and record the operation IDs,
+verb/path pairs and schema names, which is enough to catch accidental mapping/schema regressions
+without freezing every description byte.
+
+## 9. Current limitations
 
 - Source folders, source jars and binary service jars are supported. A binary service jar contributes
   service-side annotations, but not Javadoc; binary controllers are not decompiled. Provide the
