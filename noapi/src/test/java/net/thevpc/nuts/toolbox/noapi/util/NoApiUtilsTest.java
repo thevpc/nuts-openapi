@@ -42,6 +42,13 @@ public class NoApiUtilsTest {
     }
 
     @Test
+    public void tableCellPipesAreEscaped() {
+        MdElement element = NoApiUtils.asText("QUEUED | SKIPPED | FAILED");
+        assertTrue("AsciiDoc table delimiters must be escaped: " + element,
+                element.toString().contains("\\|"));
+    }
+
+    @Test
     public void referencedTypeWithoutMarker() {
         MdElement element = NoApiUtils.codeElementTypeInfo(refType("VehicleInsuranceStatus"), false, "", messages());
         assertTrue("a referenced type is rendered as a code: " + element, element instanceof MdCode);

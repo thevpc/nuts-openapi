@@ -66,6 +66,10 @@ public class NoApiUtils {
         List<MdElement> all = new ArrayList<>();
         int i = 0;
         if (text != null) {
+            // '|' is the AsciiDoc table cell delimiter; escape it so a description such as
+            // "QUEUED | SKIPPED | FAILED" does not split a table row. Outside a table AsciiDoc
+            // renders the escaped pipe as a normal '|'.
+            text = text.replace("|", "\\|");
             while (i < text.length()) {
                 int j = text.indexOf("##", i);
                 if (j < 0) {
@@ -124,7 +128,7 @@ public class NoApiUtils {
         if (NBlankable.isBlank(e)) {
             return MdFactory.text("");
         }
-        return MdFactory.codeBacktick3("json", e);
+        return MdFactory.codeBacktick3("json", e.replace("|", "\\|"));
     }
 
     public static MdElement jsonTextElement(Object example) {
@@ -259,6 +263,11 @@ public class NoApiUtils {
                         .ofTempFile("temp.adoc").toString();
             }
             adocFile = temp;
+        } else {
+            adocFile = target.toString();
+        }
+        if (new File(adocFile).getParentFile() != null) {
+            new File(adocFile).getParentFile().mkdirs();
         }
 
         try (MdWriter mw = new AsciiDoctorWriter(NPath.of(adocFile))) {
