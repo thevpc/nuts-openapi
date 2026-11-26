@@ -37,6 +37,7 @@ public final class NoapiImportCommand {
         private final List<String> servers = new ArrayList<>();
         private boolean condensed = true;
         private boolean force;
+        private boolean merge;
         private boolean strict;
         private boolean includeHidden;
         private boolean dryRun;
@@ -197,6 +198,15 @@ public final class NoapiImportCommand {
             return this;
         }
 
+        public boolean isMerge() {
+            return merge;
+        }
+
+        public Options setMerge(boolean merge) {
+            this.merge = merge;
+            return this;
+        }
+
         public boolean isStrict() {
             return strict;
         }
@@ -343,11 +353,18 @@ public final class NoapiImportCommand {
         }
 
         NoApiFormat to = targetFormat(o, input);
-        NoApiConversion.Result converted = NoApiConversion.convert(scan.document(), NoApiConversion.Kind.API, to, o.isCondensed());
-
         NPath output = outputPath(o, input, to);
+
+        NElement document = scan.document();
+        if (o.isMerge() && output.exists()) {
+            NoApiFormat existingFormat = NoApiFormats.detect(output, to);
+            NElement existing = NoApiConversion.readModel(output, existingFormat, NoApiConversion.Kind.API);
+            document = ScanMerge.merge(existing, document);
+        }
+        NoApiConversion.Result converted = NoApiConversion.convert(document, NoApiConversion.Kind.API, to, o.isCondensed());
+
         if (!o.isDryRun()) {
-            if (output.exists() && !o.isForce()) {
+            if (output.exists() && !o.isForce() && !o.isMerge()) {
                 throw new IllegalStateException("output already exists (use --force to overwrite): " + output);
             }
             output.mkParentDirs();

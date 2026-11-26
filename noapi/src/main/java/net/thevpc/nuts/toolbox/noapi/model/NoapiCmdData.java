@@ -21,6 +21,10 @@ public class NoapiCmdData {
     private String kind;
     private boolean condensed = true;
     private boolean force;
+    private boolean merge;
+    private boolean lock;
+    private String lockFile;
+    private boolean check;
     private boolean strict;
     private String output;
     private String config;
@@ -153,6 +157,42 @@ public class NoapiCmdData {
 
     public NoapiCmdData setForce(boolean force) {
         this.force = force;
+        return this;
+    }
+
+    public boolean isMerge() {
+        return merge;
+    }
+
+    public NoapiCmdData setMerge(boolean merge) {
+        this.merge = merge;
+        return this;
+    }
+
+    public boolean isLock() {
+        return lock;
+    }
+
+    public NoapiCmdData setLock(boolean lock) {
+        this.lock = lock;
+        return this;
+    }
+
+    public String getLockFile() {
+        return lockFile;
+    }
+
+    public NoapiCmdData setLockFile(String lockFile) {
+        this.lockFile = lockFile;
+        return this;
+    }
+
+    public boolean isCheck() {
+        return check;
+    }
+
+    public NoapiCmdData setCheck(boolean check) {
+        this.check = check;
         return this;
     }
 

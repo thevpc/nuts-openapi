@@ -2,6 +2,10 @@ package net.thevpc.nuts.toolbox.noapi.scan;
 
 import net.thevpc.nuts.elem.*;
 import net.thevpc.nuts.io.NPath;
+import net.thevpc.nuts.io.NPathExtensionType;
+import net.thevpc.nuts.toolbox.noapi.convert.NoApiConversion;
+import net.thevpc.nuts.toolbox.noapi.convert.NoApiFormat;
+import net.thevpc.nuts.toolbox.noapi.convert.NoApiFormats;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -19,11 +23,20 @@ public final class ApiScanSupport {
         public final NElement document;
         public final ScanDiagnostics diagnostics;
         public final int operationCount;
+        public final NPath lockFile;
+        public final boolean lockWritten;
 
         Result(NElement document, ScanDiagnostics diagnostics, int operationCount) {
+            this(document, diagnostics, operationCount, null, false);
+        }
+
+        Result(NElement document, ScanDiagnostics diagnostics, int operationCount,
+               NPath lockFile, boolean lockWritten) {
             this.document = document;
             this.diagnostics = diagnostics;
             this.operationCount = operationCount;
+            this.lockFile = lockFile;
+            this.lockWritten = lockWritten;
         }
     }
 
@@ -36,14 +49,26 @@ public final class ApiScanSupport {
         return apis == null ? null : readConfig(apis, baseDir);
     }
 
-    public static Result apply(NElement api, NPath baseDir, boolean strict) {
+    public static Result apply(NElement api, NPath sourceFile, boolean strict) {
+        return apply(api, sourceFile, strict, null, false, false);
+    }
+
+    public static Result apply(NElement api, NPath sourceFile, boolean strict,
+                               String lockPath, boolean lock, boolean check) {
         NElement apis = findApis(api);
         if (apis == null) {
+            if (lock || check) {
+                throw new IllegalStateException("no 'apis' scan section found in " + sourceFile);
+            }
             return new Result(api, new ScanDiagnostics(), 0);
         }
+        NPath baseDir = sourceFile == null ? null : sourceFile.parent();
         ScanConfig cfg = readConfig(apis, baseDir);
         ScanDiagnostics diagnostics = new ScanDiagnostics();
         if (cfg.sources.isEmpty()) {
+            if (lock || check) {
+                throw new IllegalStateException("scan has no sources");
+            }
             return new Result(api, diagnostics, 0);
         }
         ScanEngine engine = new ScanEngine(cfg, diagnostics);
@@ -52,7 +77,54 @@ public final class ApiScanSupport {
             return new Result(api, diagnostics, 0);
         }
         NElement merged = merge(api, scan.document());
-        return new Result(merged, diagnostics, scan.operationCount());
+        NPath lockFile = resolveLock(sourceFile, lockPath != null ? lockPath : cfg.lock, baseDir);
+        if (check) {
+            if (lockFile == null || !lockFile.exists()) {
+                throw new IllegalStateException("scan lock not found"
+                        + (lockFile == null ? "" : ": " + lockFile)
+                        + " (run with --lock to create it)");
+            }
+            NElement locked = NoApiConversion.readModel(lockFile,
+                    NoApiFormats.detect(lockFile, null), NoApiConversion.Kind.API);
+            String diff = net.thevpc.nuts.toolbox.noapi.convert.NoApiTreeComparator.diff(
+                    net.thevpc.nuts.toolbox.noapi.convert.NoApiCanonicalizer.canonicalize(locked),
+                    net.thevpc.nuts.toolbox.noapi.convert.NoApiCanonicalizer.canonicalize(merged), "$");
+            if (diff != null) {
+                throw new IllegalStateException("scan lock drift for " + lockFile
+                        + ": " + diff + " (run with --lock to refresh)");
+            }
+        }
+        boolean lockWritten = false;
+        if (lock && lockFile != null) {
+            NoApiFormat format = NoApiFormats.byExtension(lockFile.name());
+            if (format == null) {
+                format = NoApiFormat.JSON;
+            }
+            NoApiConversion.Result converted = NoApiConversion.convert(
+                    merged, NoApiConversion.Kind.API, format, true);
+            lockFile.mkParentDirs();
+            lockFile.writeString(converted.text());
+            lockWritten = true;
+        }
+        return new Result(merged, diagnostics, scan.operationCount(), lockFile, lockWritten);
+    }
+
+    private static NPath resolveLock(NPath sourceFile, String lockPath, NPath baseDir) {
+        if (lockPath != null && !lockPath.trim().isEmpty()) {
+            NPath p = NPath.of(lockPath.trim());
+            if (!p.isAbsolute() && baseDir != null) {
+                p = baseDir.resolve(lockPath.trim());
+            }
+            return p.normalize().toAbsolute();
+        }
+        if (sourceFile == null) {
+            return null;
+        }
+        String base = sourceFile.nameParts(NPathExtensionType.SMART).baseName();
+        if (base.endsWith(".api")) {
+            base = base.substring(0, base.length() - 4);
+        }
+        return sourceFile.resolveSibling(base + ".lock.json");
     }
 
     private static NElement findApis(NElement api) {
@@ -197,7 +269,7 @@ public final class ApiScanSupport {
         }
         if (base != null) {
             for (NPairElement p : base.pairs()) {
-                out.add(p.key(), p.value());
+                out.set(p.key().asStringValue().orElse(String.valueOf(p.key())), p.value());
             }
         }
         return out.build();

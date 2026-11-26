@@ -264,6 +264,34 @@ public class NoapiMain {
                         data.get(data.size() - 1).setForce(f);
                     }
                 })
+                .when("--merge").asFlag(a -> {
+                    boolean f = a.booleanValue();
+                    ref.setMerge(f);
+                    if (!data.isEmpty()) {
+                        data.get(data.size() - 1).setMerge(f);
+                    }
+                })
+                .when("--lock").asFlag(a -> {
+                    boolean f = a.booleanValue();
+                    ref.setLock(f);
+                    if (!data.isEmpty()) {
+                        data.get(data.size() - 1).setLock(f);
+                    }
+                })
+                .when("--lock-file").asEntry(a -> {
+                    String v = a.getStringValue().get();
+                    ref.setLockFile(v);
+                    if (!data.isEmpty()) {
+                        data.get(data.size() - 1).setLockFile(v);
+                    }
+                })
+                .when("--check").asFlag(a -> {
+                    boolean f = a.booleanValue();
+                    ref.setCheck(f);
+                    if (!data.isEmpty()) {
+                        data.get(data.size() - 1).setCheck(f);
+                    }
+                })
                 .when("--strict").asFlag(a -> {
                     boolean f = a.booleanValue();
                     ref.setStrict(f);
@@ -326,6 +354,10 @@ public class NoapiMain {
         c.setKind(ref.getKind());
         c.setCondensed(ref.isCondensed());
         c.setForce(ref.isForce());
+        c.setMerge(ref.isMerge());
+        c.setLock(ref.isLock());
+        c.setLockFile(ref.getLockFile());
+        c.setCheck(ref.isCheck());
         c.setStrict(ref.isStrict());
         c.setOutput(ref.getOutput());
         c.setConfig(ref.getConfig());
@@ -379,7 +411,8 @@ public class NoapiMain {
             switch (d.getCommand()) {
                 case "pdf": {
                     NOpenAPIService service = new NOpenAPIService(session);
-                    service.run(d.getPath(), d.getTarget(), d.getVars(), d.getVarsMap(), d.isKeep(), d.getOpenAPIFormat(), d.isStrict());
+                    service.run(d.getPath(), d.getTarget(), d.getVars(), d.getVarsMap(), d.isKeep(),
+                            d.getOpenAPIFormat(), d.isStrict(), d.getLockFile(), d.isLock(), d.isCheck());
                     break;
                 }
                 case "batch": {
@@ -418,6 +451,7 @@ public class NoapiMain {
                                     .setSecurityScheme(d.getSecurityScheme())
                                     .setCondensed(d.isCondensed())
                                     .setForce(d.isForce())
+                                    .setMerge(d.isMerge())
                                     .setStrict(d.isStrict())
                                     .setIncludeHidden(d.isIncludeHidden())
                                     .setDryRun(d.isDryRun());

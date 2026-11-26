@@ -27,6 +27,7 @@ public class ScanConfig {
     public String version;
     public String description;
     public String documentId;
+    public String lock;
     public String securityScheme = "bearerAuth";
     public boolean includeHidden;
 
@@ -182,6 +183,10 @@ public class ScanConfig {
         if (documentId == null) {
             documentId = src.getStringValue("openapi-document-id").orNull();
         }
+        String lock = src.getStringValue("lock").orNull();
+        if (lock == null) {
+            lock = src.getStringValue("lock-file").orNull();
+        }
         if (info != null) {
             title = ApiBuilder.firstNonBlank(title, info.getStringValue("title").orNull());
             version = ApiBuilder.firstNonBlank(version, info.getStringValue("version").orNull());
@@ -192,6 +197,7 @@ public class ScanConfig {
         c.version = version;
         c.description = description;
         c.documentId = documentId;
+        c.lock = lock;
         String sec = src.getStringValue("security-scheme").orNull();
         if (sec != null) {
             c.securityScheme = sec;
@@ -295,6 +301,7 @@ public class ScanConfig {
         version = ApiBuilder.firstNonBlank(other.version, version);
         description = ApiBuilder.firstNonBlank(other.description, description);
         documentId = ApiBuilder.firstNonBlank(other.documentId, documentId);
+        lock = ApiBuilder.firstNonBlank(other.lock, lock);
         if (other.securityScheme != null) {
             securityScheme = other.securityScheme;
         }

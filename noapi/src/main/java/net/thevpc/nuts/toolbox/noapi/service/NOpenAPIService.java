@@ -76,6 +76,12 @@ public class NOpenAPIService {
     }
 
     public void run(String source, String target, String varsPath, Map<String, String> varsMap, boolean keep, OpenAPIFormat formatOverride, boolean strict) {
+        run(source, target, varsPath, varsMap, keep, formatOverride, strict, null, false, false);
+    }
+
+    public void run(String source, String target, String varsPath, Map<String, String> varsMap, boolean keep,
+                    OpenAPIFormat formatOverride, boolean strict,
+                    String lockFile, boolean lock, boolean check) {
 
         NPath sourcePath = resolvePath(source);
         if (session.isPlainTrace()) {
@@ -85,12 +91,21 @@ public class NOpenAPIService {
         MStoreAndModel rmodel=new MStoreAndModel();
         NoApiFormat format = NoApiFormats.detect(sourcePath, NoApiFormat.of(formatOverride));
         NElement sourceElement = readApi(sourcePath, format, strict);
+        if (!net.thevpc.nuts.toolbox.noapi.scan.ApiScanSupport.hasScan(sourceElement) && (lock || check)) {
+            throw new IllegalStateException("--lock/--check require an 'apis' scan section in " + sourcePath);
+        }
         if (net.thevpc.nuts.toolbox.noapi.scan.ApiScanSupport.hasScan(sourceElement)) {
             net.thevpc.nuts.toolbox.noapi.scan.ApiScanSupport.Result scanned =
-                    net.thevpc.nuts.toolbox.noapi.scan.ApiScanSupport.apply(sourceElement, sourcePath.parent(), strict);
+                    net.thevpc.nuts.toolbox.noapi.scan.ApiScanSupport.apply(
+                            sourceElement, sourcePath, strict, lockFile, lock, check);
             sourceElement = scanned.document;
             if (scanned.operationCount > 0 && session.isPlainTrace()) {
                 session.out().println(NMsg.ofC("scanned %s operation(s) from sources", scanned.operationCount));
+            }
+            if (scanned.lockWritten) {
+                session.out().println(NMsg.ofC("wrote scan lock %s", scanned.lockFile));
+            } else if (check && scanned.lockFile != null) {
+                session.out().println(NMsg.ofC("scan lock is up to date %s", scanned.lockFile));
             }
             for (net.thevpc.nuts.toolbox.noapi.scan.ScanDiagnostics.Entry e : scanned.diagnostics.entries()) {
                 if (e.getLevel() == net.thevpc.nuts.toolbox.noapi.scan.ScanDiagnostics.Level.ERROR) {
