@@ -17,6 +17,8 @@ public class MCall {
      * its path item is (the NoAPI extension pushes a path-level {@code @deprecated} down).
      */
     public boolean deprecated;
+    /** OpenAPI tags of the operation; the first non-blank tag is used as the PDF group. */
+    public List<String> tags = new ArrayList<>();
     public List<MParam> headerParameters;
     public List<MParam> queryParameters;
     public List<MParam> pathParameters;

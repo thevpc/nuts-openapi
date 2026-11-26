@@ -33,6 +33,7 @@ public class MStoreModel {
     private Map<String, TypeInfo> typesMap;
 
     private List<MPath> paths;
+    private Map<String, String> tagDescriptions = new java.util.LinkedHashMap<>();
     private List<TypeCrossRef> typeCrossRefs;
 
     public List<TypeCrossRef> getTypeCrossRefs() {
@@ -176,6 +177,16 @@ public class MStoreModel {
 
     public MStoreModel setTypeCrossRefs(List<TypeCrossRef> typeCrossRefs) {
         this.typeCrossRefs = typeCrossRefs;
+        return this;
+    }
+
+    public Map<String, String> getTagDescriptions() {
+        return tagDescriptions;
+    }
+
+    public MStoreModel setTagDescriptions(Map<String, String> tagDescriptions) {
+        this.tagDescriptions = tagDescriptions == null
+                ? new java.util.LinkedHashMap<>() : tagDescriptions;
         return this;
     }
 }

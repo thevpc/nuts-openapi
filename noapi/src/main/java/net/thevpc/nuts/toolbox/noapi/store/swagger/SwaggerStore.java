@@ -34,6 +34,7 @@ public class SwaggerStore implements NoApiStore {
         mStoreModel.setServers(findServers(apiElement));
         mStoreModel.setTypesMap(findTypesMap(apiElement));
         mStoreModel.setPaths(findPaths(apiElement, typeCrossRefs));
+        mStoreModel.setTagDescriptions(findTagDescriptions(apiElement));
         mStoreModel.setTypeCrossRefs(typeCrossRefs);
         return mStoreModel;
     }
@@ -333,6 +334,24 @@ public class SwaggerStore implements NoApiStore {
     }
 
 
+    public Map<String, String> findTagDescriptions(NElement apiElement) {
+        Map<String, String> all = new LinkedHashMap<>();
+        NArrayElement tags = _root(apiElement).getArray("tags").orElse(null);
+        if (tags != null) {
+            for (NElement item : tags) {
+                NObjectElement o = item.asObject().orNull();
+                if (o == null) {
+                    continue;
+                }
+                String name = o.getStringValue("name").orNull();
+                if (!NBlankable.isBlank(name)) {
+                    all.put(name, o.getStringValue("description").orElse(""));
+                }
+            }
+        }
+        return all;
+    }
+
     public List<MServer> findServers(NElement apiElement) {
         List<MServer> all = new ArrayList<>();
         for (NElement srv : _root(apiElement).getArray("servers").orElse(NElement.ofArray())) {
@@ -453,6 +472,15 @@ public class SwaggerStore implements NoApiStore {
         cc.method = method;
         cc.summary = call.getStringValue("summary").orNull();
         cc.description = call.getStringValue("description").orNull();
+        NArrayElement tags = call.getArray("tags").orNull();
+        if (tags != null) {
+            for (NElement tag : tags) {
+                String t = tag.asStringValue().orNull();
+                if (!NBlankable.isBlank(t)) {
+                    cc.tags.add(t);
+                }
+            }
+        }
         cc.enabled = call.getStringValue("enabled").orNull();
         cc.deprecated = call.getBooleanValue("deprecated").orElse(false);
         NArrayElement parameters = call.getArray("parameters")

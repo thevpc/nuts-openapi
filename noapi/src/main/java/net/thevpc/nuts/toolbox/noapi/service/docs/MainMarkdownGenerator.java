@@ -604,18 +604,78 @@ public class MainMarkdownGenerator {
         }).filter(x -> !x.calls.isEmpty()).collect(Collectors.toList());
         int apiSize = paths.size();
         all.add(NoApiUtils.asText(NMsg.ofV(msg.get("API_PATHS.body").get(), NMaps.of("apiSize", apiSize)).toString()));
-        all.add(MdFactory.endParagraph());
-        for (MPath path : paths) {
-            String url = path.url;
-            all.add(MdFactory.ul(1, MdFactory.codeBacktick3("", url)));
-        }
-        all.add(MdFactory.endParagraph());
-        all.add(NoApiUtils.asText(msg.get("API_PATHS.text").get()));
+
+        LinkedHashMap<String, List<CallRef>> groups = new LinkedHashMap<>();
+        boolean grouped = false;
         for (MPath path : paths) {
             for (MCall call : path.calls) {
-                _fillApiPathMethod(rmodel, call, path, all);
+                String group = firstTag(call);
+                if (group != null) {
+                    grouped = true;
+                } else {
+                    group = "Other";
+                }
+                groups.computeIfAbsent(group, k -> new ArrayList<>()).add(new CallRef(path, call));
             }
         }
+
+        all.add(MdFactory.endParagraph());
+        if (grouped) {
+            all.add(NoApiUtils.asText(msg.get("API_PATHS.text").get()));
+            all.add(MdFactory.endParagraph());
+            for (Map.Entry<String, List<CallRef>> e : groups.entrySet()) {
+                all.add(MdFactory.ul(1, NoApiUtils.asText(e.getKey()
+                        + " (" + e.getValue().size() + " operations)")));
+            }
+            for (Map.Entry<String, List<CallRef>> e : groups.entrySet()) {
+                all.add(MdFactory.endParagraph());
+                all.add(MdFactory.title(2, e.getKey()));
+                String description = rmodel.model.getTagDescriptions().get(e.getKey());
+                if (!NBlankable.isBlank(description)) {
+                    all.add(NoApiUtils.asText(description));
+                    all.add(MdFactory.endParagraph());
+                }
+                for (CallRef ref : e.getValue()) {
+                    all.add(MdFactory.ul(1, MdFactory.codeBacktick3("",
+                            NStringUtils.strip(ref.call.method).toUpperCase() + " " + NStringUtils.strip(ref.path.url))));
+                }
+                for (CallRef ref : e.getValue()) {
+                    _fillApiPathMethod(rmodel, ref.call, ref.path, all);
+                }
+            }
+        } else {
+            for (MPath path : paths) {
+                all.add(MdFactory.ul(1, MdFactory.codeBacktick3("", path.url)));
+            }
+            all.add(MdFactory.endParagraph());
+            all.add(NoApiUtils.asText(msg.get("API_PATHS.text").get()));
+            for (MPath path : paths) {
+                for (MCall call : path.calls) {
+                    _fillApiPathMethod(rmodel, call, path, all);
+                }
+            }
+        }
+    }
+
+    private static class CallRef {
+        final MPath path;
+        final MCall call;
+
+        CallRef(MPath path, MCall call) {
+            this.path = path;
+            this.call = call;
+        }
+    }
+
+    private String firstTag(MCall call) {
+        if (call != null && call.tags != null) {
+            for (String tag : call.tags) {
+                if (!NBlankable.isBlank(tag)) {
+                    return tag;
+                }
+            }
+        }
+        return null;
     }
 
     private void _fillServerList(MFileInfo rmodel, List<MdElement> all) {
