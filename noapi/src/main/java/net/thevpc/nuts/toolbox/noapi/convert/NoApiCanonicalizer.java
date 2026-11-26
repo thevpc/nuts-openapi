@@ -30,9 +30,21 @@ import java.util.*;
  *   member form compare equal. Only Schema Objects are affected.</li>
  *   <li><b>C11</b> in a schema that has an {@code enum}, {@code type} comes first and {@code enum}
  *   second, matching the order produced by the condensed {@code enum(values: […])} sugar.</li>
+ *   <li><b>C12</b> {@code custom} members are ordered {@code openapi-document-id}, {@code config},
+ *   {@code variables}, {@code multi-document}, {@code apis}, then the other extensions in their
+ *   original order. This makes first-class TSON sections and the JSON/YAML {@code custom}
+ *   representation canonicalize identically.</li>
  * </ul>
  */
 public final class NoApiCanonicalizer {
+
+    private static final List<String> CUSTOM_KEY_ORDER;
+    static {
+        List<String> l = new ArrayList<>();
+        l.add("openapi-document-id");
+        l.addAll(Tson.FIRST_CLASS_CUSTOM_KEYS);
+        CUSTOM_KEY_ORDER = Collections.unmodifiableList(l);
+    }
 
     private static final Set<String> PATH_FIELDS = new LinkedHashSet<>(Arrays.asList(
             "summary", "description", "parameters", "enabled", "deprecated"));
@@ -93,6 +105,7 @@ public final class NoApiCanonicalizer {
                 cb.add(Tson.nameOf(m), Tson.valueOf(m));
             }
         }
+        NElement customNormalized = reorderCustom(cb.build());
         NObjectElementBuilder rb = Tson.obj();
         boolean customAdded = false;
         for (NElement m : Tson.members(o)) {
@@ -100,12 +113,12 @@ public final class NoApiCanonicalizer {
             if ("info".equals(k)) {
                 rb.add("info", newInfo);
                 if (!customAdded) {
-                    rb.add("custom", cb.build());
+                    rb.add("custom", customNormalized);
                     customAdded = true;
                 }
             } else if ("custom".equals(k)) {
                 if (!customAdded) {
-                    rb.add("custom", cb.build());
+                    rb.add("custom", customNormalized);
                     customAdded = true;
                 }
             } else {
@@ -113,6 +126,31 @@ public final class NoApiCanonicalizer {
             }
         }
         return rb.build();
+    }
+
+    /**
+     * C12: the custom section keeps a stable order: the document id first, then the NoAPI
+     * first-class TSON sections (config, variables, multi-document, apis), then the other
+     * extensions in their original order.
+     */
+    private static NElement reorderCustom(NObjectElement custom) {
+        if (custom == null) {
+            return null;
+        }
+        NObjectElementBuilder b = Tson.obj();
+        for (String k : CUSTOM_KEY_ORDER) {
+            NElement v = custom.get(k).orNull();
+            if (v != null) {
+                b.add(k, v);
+            }
+        }
+        for (NElement m : Tson.members(custom)) {
+            String k = Tson.nameOf(m);
+            if (!CUSTOM_KEY_ORDER.contains(k)) {
+                b.add(k, Tson.valueOf(m));
+            }
+        }
+        return b.build();
     }
 
     private static NElement canon(NElement e, String parentKey) {

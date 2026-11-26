@@ -109,8 +109,9 @@ fatal.
 
 ## 1. Document layout (API document)
 
-Writer order: `@openapi`, `info`, `custom`, `servers`, `paths`, `components`, `tags` (omitted when
-empty), `security`.
+Writer order: `@openapi`, `info`, the first-class NoAPI sections `config`, `variables`,
+`multi-document`, `apis`, then `custom` (arbitrary extensions only), `servers`, `paths`,
+`components`, `tags` (omitted when empty), `security`.
 
 ```tson
 @openapi("3.0.0")
@@ -137,13 +138,31 @@ security [ JWTAuth OAuth(read write) ]
 - **`info.id` (new).** A bare token identifying this API document; config documents refer to it through
   their `openapi-document-id`. In the desugared tree it is stored as `custom.openapi-document-id` and the
   `id` key is removed from `info`; the writer does the reverse. `info.id` together with an explicit
-  `custom.openapi-document-id` is an error (`E_DUPLICATE_ID`). In the condensed TSON dialect, `info.id`
-  is the canonical form and the `custom` section is not written by the writer; a `custom.description`
-  that merely repeats `info.description` is redundant and should not be written.
-- **The `custom` section (new).** It is always placed **right after** `info`, whichever position it
-  had in the source document, so that the member order of a document does not depend on where the
-  section was written. In the condensed TSON dialect the writer does **not** emit a `custom` section
-  (the `openapi-document-id` is written as `info.id`); the reader accepts and normalizes it.
+  `custom.openapi-document-id` is an error (`E_DUPLICATE_ID`). In TSON, `info.id` is the canonical
+  form and no `openapi-document-id` is written in `custom`.
+- **First-class NoAPI sections (new).** `config`, `variables`, `multi-document` and `apis` are TSON
+  root members. They are NoAPI data, not OpenAPI vendor extensions, so they are not nested in
+  `custom`:
+
+  ```tson
+  @openapi("3.0.0")
+
+  info { id: my-api title: "My API" version: "1.0.0" }
+
+  config { description: "…" }
+  variables { server-url: "https://example.com" }
+  multi-document { internal { variables { internal: true } } }
+  apis { scan { sources: ["src/main/java"] } }
+  ```
+
+  In JSON/YAML the same data remains under the standard OpenAPI extension object:
+  `custom.config`, `custom.variables`, `custom.multi-document`, `custom.apis`. The reader accepts
+  both layouts; giving the same member both at the root and inside `custom` is
+  `E_DUPLICATE_CUSTOM`.
+- **The `custom` section (new).** In TSON it is reserved for arbitrary extensions (for example
+  `x-vendor`). It is always placed **right after** the first-class sections (and close to `info`)
+  in the desugared tree, whichever position it had in the source document. The writer omits an
+  empty `custom` section.
 - `info` (apart from `id`), `custom`, `tags`, `x-logo`, `contact` are **verbatim**: no condensation inside. Template
   strings (`${titleSuffix}`, `${!internal}`, `<<server-prod-url>>`, `##your company##`) are opaque
   strings; NoAPI variable resolution runs later on the desugared tree.
@@ -610,6 +629,9 @@ Round trips are identical **except**:
   `@deprecated` annotation is read back.
 - **C11** an enum schema is ordered `type`, `enum`, then its other members, matching the condensed
   `enum(values: […])` sugar.
+- **C12** the members of `custom` are ordered `openapi-document-id`, `config`, `variables`,
+  `multi-document`, `apis`, then the other extensions in their original order. This makes the
+  first-class TSON sections and the JSON/YAML `custom` representation canonicalize identically.
 
 Everything else must be identical, including key order of `properties`, `paths`, `schemas`,
 `changes`, `responses`, and array order. The sugar of §3 (`enum`, `timestamp`) and the security
@@ -673,6 +695,7 @@ what to write instead. `E_` codes are errors (the document is not usable), `W_` 
 | `E_DUP_OPERATION` | the same method is declared twice for one path |
 | `E_DUPLICATE_ATTR` | the same schema keyword is given twice (in the parentheses and in the body) |
 | `E_DUPLICATE_ID` | `info.id` and `custom.openapi-document-id` are both present |
+| `E_DUPLICATE_CUSTOM` | a first-class section (`config`, `variables`, `multi-document`, `apis`) is given both at the root and inside `custom`, or the same custom member is given twice |
 | `E_RESERVED_NAME` | a schema or security scheme uses a reserved name (§7) |
 | `E_UNRESOLVED_REF` | the referenced schema is not declared in `components.schemas` |
 | `E_MISSING_LOCATION` | a parameter has no location (`@path`, `@query`, …) and none can be inferred |
@@ -730,6 +753,14 @@ what to write instead. `E_` codes are errors (the document is not usable), `W_` 
    `components.responses` is written in the condensed form.
 8. §9: the writer emits the attributes in the parentheses of the heads and writes the examples on a
    single line.
+
+### Revision 3 → 4
+
+1. §1: `config`, `variables`, `multi-document` and `apis` are first-class TSON root members instead
+   of being nested in `custom`. JSON/YAML keep them under the standard `custom` extension object.
+2. §10: C12 added for the canonical order of `custom` members; `E_DUPLICATE_CUSTOM` added.
+3. The writer emits the first-class sections as named blocks and writes `custom` only for arbitrary
+   extensions.
 
 ### Revision 2 → 3
 

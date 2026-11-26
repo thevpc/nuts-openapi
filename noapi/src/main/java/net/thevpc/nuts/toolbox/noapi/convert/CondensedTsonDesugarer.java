@@ -148,7 +148,7 @@ public class CondensedTsonDesugarer {
         NObjectElementBuilder r = Tson.obj();
         // the document id: 'info.id' is equivalent to 'custom.openapi-document-id'
         String documentId = null;
-        NElement customValue = null;
+        LinkedHashMap<String, NElement> customMembers = new LinkedHashMap<>();
         for (NElement m : Tson.members(doc)) {
             String name = Tson.nameOf(m);
             if ("info".equals(name)) {
@@ -157,8 +157,34 @@ public class CondensedTsonDesugarer {
                     documentId = Tson.asString(Tson.valueOf(idm));
                 }
             } else if ("custom".equals(name)) {
-                customValue = Tson.valueOf(m);
+                NObjectElement co = Tson.valueOf(m).asObject().orNull();
+                if (co != null) {
+                    for (NElement cm : Tson.members(co)) {
+                        String ck = Tson.nameOf(cm);
+                        if (customMembers.containsKey(ck)) {
+                            diagnostics.error("E_DUPLICATE_CUSTOM",
+                                    "the custom member '" + ck + "' is given more than once",
+                                    "custom." + ck);
+                        }
+                        customMembers.put(ck, Tson.valueOf(cm));
+                    }
+                }
+            } else if (Tson.FIRST_CLASS_CUSTOM_KEYS.contains(name)) {
+                if (customMembers.containsKey(name)) {
+                    diagnostics.error("E_DUPLICATE_CUSTOM",
+                            "the custom member '" + name + "' is given both at the root and inside 'custom'",
+                            name);
+                }
+                customMembers.put(name, Tson.valueOf(m));
             }
+        }
+        NElement customValue = null;
+        if (!customMembers.isEmpty()) {
+            NObjectElementBuilder cb = Tson.obj();
+            for (Map.Entry<String, NElement> e : customMembers.entrySet()) {
+                cb.add(e.getKey(), e.getValue());
+            }
+            customValue = cb.build();
         }
         boolean customAdded = false;
         for (NElement m : Tson.members(doc)) {
@@ -186,11 +212,12 @@ public class CondensedTsonDesugarer {
                     }
                     break;
                 }
-                case "custom": {
-                    if (!customAdded) {
-                        r.add("custom", buildCustom(Tson.valueOf(m), documentId));
-                        customAdded = true;
-                    }
+                case "custom":
+                case "config":
+                case "variables":
+                case "multi-document":
+                case "apis": {
+                    // gathered above, either from the first-class root form or from 'custom'
                     break;
                 }
                 case "servers": {
@@ -222,8 +249,8 @@ public class CondensedTsonDesugarer {
                 }
             }
         }
-        if (!customAdded && documentId != null) {
-            r.add("custom", buildCustom(null, documentId));
+        if (!customAdded && (customValue != null || documentId != null)) {
+            r.add("custom", buildCustom(customValue, documentId));
         }
         NElement result = dedup(r.build(), "$");
         diagnostics.throwIfErrors();

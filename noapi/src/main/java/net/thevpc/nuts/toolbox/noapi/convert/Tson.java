@@ -33,6 +33,13 @@ public final class Tson {
     public static final Set<String> METHODS = new LinkedHashSet<>(Arrays.asList(
             "get", "post", "put", "delete", "patch", "head", "options", "trace"));
 
+    /**
+     * NoAPI-specific members that are first-class at the root of a TSON API document. In JSON and
+     * YAML they remain under the standard OpenAPI {@code custom} extension object.
+     */
+    public static final List<String> FIRST_CLASS_CUSTOM_KEYS = Collections.unmodifiableList(Arrays.asList(
+            "config", "variables", "multi-document", "apis"));
+
     public static final Map<String, String> MEDIA_SHORTHANDS;
 
     static {

@@ -26,6 +26,13 @@ public class CondensedTsonWriter {
 
     private static final String BARE_TOKEN = "[A-Za-z_][A-Za-z0-9_.-]*";
 
+    /**
+     * NoAPI custom members that are first-class in TSON. They are written at the document root,
+     * not inside a {@code custom} section; the {@code custom} section is reserved for arbitrary
+     * OpenAPI extensions.
+     */
+    public static final List<String> FIRST_CLASS_CUSTOM_KEYS = Tson.FIRST_CLASS_CUSTOM_KEYS;
+
     /** The members an object schema may have to be written in the condensed form. */
     private static final Set<String> OBJECT_SCHEMA_KEYS = new LinkedHashSet<>(Arrays.asList(
             "type", "format", "description", "properties", "required", "example", "deprecated"));
@@ -193,7 +200,8 @@ public class CondensedTsonWriter {
 
     private void writeCustom(NElement v, boolean skipDocumentId) {
         NObjectElement o = v.asObject().orNull();
-        List<String> keys = new ArrayList<>();
+        List<NElement> firstClass = new ArrayList<>();
+        List<NElement> extensions = new ArrayList<>();
         if (o != null) {
             for (NElement m : Tson.members(o)) {
                 String k = Tson.nameOf(m);
@@ -201,27 +209,33 @@ public class CondensedTsonWriter {
                     // written as info.id
                     continue;
                 }
-                keys.add(k);
-            }
-        }
-        if (keys.isEmpty()) {
-            // nothing to write: the section would be empty
-            return;
-        }
-        line("custom {");
-        indent++;
-        if (o != null) {
-            for (NElement m : Tson.members(o)) {
-                String k = Tson.nameOf(m);
-                if (skipDocumentId && "openapi-document-id".equals(k)) {
-                    // written as info.id
-                    continue;
+                if (FIRST_CLASS_CUSTOM_KEYS.contains(k)) {
+                    firstClass.add(m);
+                } else {
+                    extensions.add(m);
                 }
-                line(key(k) + ": " + plainValue(Tson.valueOf(m), indent));
             }
         }
-        indent--;
-        line("}");
+        boolean wrote = false;
+        for (NElement m : firstClass) {
+            if (wrote) {
+                blank();
+            }
+            writeFirstClassSection(Tson.nameOf(m), Tson.valueOf(m));
+            wrote = true;
+        }
+        if (!extensions.isEmpty()) {
+            if (wrote) {
+                blank();
+            }
+            line("custom {");
+            indent++;
+            for (NElement m : extensions) {
+                line(key(Tson.nameOf(m)) + ": " + plainValue(Tson.valueOf(m), indent));
+            }
+            indent--;
+            line("}");
+        }
     }
 
     // ------------------------------------------------------------------ servers / security
@@ -1454,6 +1468,65 @@ public class CondensedTsonWriter {
     }
 
     // ------------------------------------------------------------------ plain / verbatim
+
+    /**
+     * A first-class NoAPI section (config, variables, multi-document, apis). Nested objects use
+     * named sections as well, so {@code apis { scan { sources: [...] } }} stays readable.
+     */
+    private void writeFirstClassSection(String name, NElement v) {
+        NObjectElement o = v.asObject().orNull();
+        if (o != null) {
+            if (o.size() == 0) {
+                line(key(name) + " {}");
+                return;
+            }
+            line(key(name) + " {");
+            indent++;
+            for (NElement m : Tson.members(o)) {
+                writeFirstClassMember(Tson.nameOf(m), Tson.valueOf(m));
+            }
+            indent--;
+            line("}");
+            return;
+        }
+        NArrayElement a = v.asArray().orNull();
+        if (a != null) {
+            if (a.size() == 0) {
+                line(key(name) + " []");
+                return;
+            }
+            line(key(name) + " [");
+            indent++;
+            for (NElement item : Tson.members(a)) {
+                line(plainValue(item, indent));
+            }
+            indent--;
+            line("]");
+            return;
+        }
+        writePlainMember(name, v);
+    }
+
+    private void writeFirstClassMember(String name, NElement v) {
+        if (v != null && v.asObject().isPresent()) {
+            writeFirstClassSection(name, v);
+        } else if (v != null && v.asArray().isPresent()) {
+            NArrayElement a = v.asArray().get();
+            if (a.size() == 0) {
+                line(key(name) + " []");
+                return;
+            }
+            line(key(name) + " [");
+            indent++;
+            for (NElement item : Tson.members(a)) {
+                line(plainValue(item, indent));
+            }
+            indent--;
+            line("]");
+        } else {
+            line(key(name) + ": " + plainValue(v, indent));
+        }
+    }
 
     private void writeNamedPlain(String name, NElement v) {
         // A quoted name cannot be used as a TSON head (the Nuts parser splits
